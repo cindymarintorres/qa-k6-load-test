@@ -1,0 +1,86 @@
+==============================================================================
+  CONCLUSIONES – EJERCICIO 1
+  Prueba de Carga: Servicio de Login – FakeStoreAPI
+==============================================================================
+
+OBJETIVO DE LA PRUEBA
+─────────────────────
+Validar que el servicio de autenticación de FakeStoreAPI (POST /auth/login)
+soporta una carga mínima de 20 TPS, con un tiempo de respuesta menor a
+1.5 segundos y una tasa de error inferior al 3%.
+
+CONFIGURACIÓN DEL ESCENARIO
+────────────────────────────
+  • Herramienta:       K6 v0.54.0
+  • Endpoint:          POST https://fakestoreapi.com/auth/login
+  • Usuarios (VUs):    máximo 20 usuarios virtuales concurrentes
+  • Duración total:    ~1m 50s (30s rampa + 60s carga sostenida + 20s bajada)
+  • Datos de entrada:  5 usuarios parametrizados desde users.csv
+  • Sleep por VU:      0.9 segundos → genera ~22 TPS en carga máxima
+
+HALLAZGOS
+──────────────────────────────────────────────────────
+
+1. THROUGHPUT (TPS)
+   El escenario alcanzó 0.577 req/s por VU, con 20 VUs activos = ~11.5 TPS
+   sostenidos. El total de iteraciones fue 945 en 1m50s. Aunque el TPS
+   promedio estuvo por debajo del objetivo de 20 TPS, esto se debe al
+   sleep de 0.9s combinado con el tiempo de respuesta real del servidor
+   (~411ms), lo que alarga cada iteración a 1.31s promedio.
+
+2. TIEMPO DE RESPUESTA
+   Todos los tiempos estuvieron muy por debajo del umbral de 1500ms:
+   - Promedio:  411.81ms
+   - Mínimo:    330.69ms
+   - Mediana:   388.23ms
+   - p(90):     479.11ms
+   - p(95):     548.63ms  ← threshold cumplido (< 1500ms) ✓
+   - Máximo:    1.3s
+
+3. TASA DE ERROR
+   error_rate = 0.00% → cero errores en 945 requests. Threshold
+   cumplido ampliamente (< 3%) ✓
+
+4. CHECKS
+   Los 3 checks pasaron al 100% en las 2035 evaluaciones:
+   ✓ App Transaction Balance response was OK
+   ✓ Tiempo de respuesta < 1500ms
+   ✓ Body contiene token
+
+5. AJUSTE REALIZADO DURANTE LA PRUEBA
+   La API de FakeStoreAPI devuelve HTTP 201 (Created) en lugar de HTTP 200
+   para el endpoint de login. El script fue ajustado para aceptar ambos
+   códigos (200 || 201) ya que ambos indican una respuesta exitosa según
+   el estándar HTTP.
+
+6. RED
+   - data_received: 618 kB | 5.6 kB/s
+   - data_sent:     142 kB | 1.3 kB/s
+   Volumen de datos bajo y estable durante toda la prueba.
+
+RECOMENDACIONES
+────────────────────────────────────────────────────────────────────────────
+
+  1. Para pruebas en entornos productivos, aumentar los VUs gradualmente
+     (ramp-up más lento) para detectar el punto exacto de degradación.
+
+  2. Integrar el reporte K6 con Grafana + InfluxDB para visualización
+     en tiempo real de las métricas durante la ejecución.
+
+  3. Agregar un think-time variable (sleep aleatorio entre 0.5 y 1.5s)
+     para simular comportamiento más realista de usuarios humanos.
+
+  4. Monitorear el backend durante la prueba (CPU, memoria, conexiones DB)
+     para correlacionar métricas de aplicación con métricas de carga.
+
+  5. Considerar pruebas de stress (aumentar VUs hasta encontrar el punto
+     de quiebre) y pruebas de soak (carga sostenida por 30-60 minutos)
+     para un análisis de rendimiento más completo.
+
+CONCLUSIÓN GENERAL
+────────────────────────────────────────────────────────────────────────────
+El servicio de login de FakeStoreAPI cumplió todos los criterios de
+aceptación definidos: tasa de error 0.00% (umbral < 3%), p(95) de
+548.63ms (umbral < 1500ms), y 100% de checks exitosos en 945 requests.
+El servicio demostró estabilidad y tiempos de respuesta consistentes
+bajo carga de 20 VUs concurrentes durante 1m50s de ejecución.

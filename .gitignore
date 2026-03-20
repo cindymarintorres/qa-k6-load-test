@@ -1,0 +1,13 @@
+# Resultados generados por K6
+results.json
+
+# Reportes HTML generados
+reports/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
